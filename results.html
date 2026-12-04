@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Résultats</title><link rel="stylesheet" href="style.css"></head>
+<body><main class="wide" id="app"></main>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getDatabase, ref, onValue} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import {firebaseConfig} from "./firebase-config.js";
+import {QS, TEAMS} from "./questions.js";
+
+const db = getDatabase(initializeApp(firebaseConfig));
+const app = document.getElementById("app");
+const h=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+
+function draw(list){
+  app.textContent="";
+  app.append(h("h1",null,"Résultats de la compétition"));
+  const st={A:{s:0,n:0,d:0},B:{s:0,n:0,d:0}};
+  list.forEach(p=>{const t=st[p.team];if(!t)return;t.n++;t.s+=p.score||0;if(p.answered>=QS.length)t.d++});
+  const avg=k=>st[k].n?st[k].s/st[k].n:0;
+  const done=st.A.d+st.B.d,total=st.A.n+st.B.n;
+  const cols=h("div","cols");
+  ["A","B"].forEach(k=>{
+    const o=k==="A"?"B":"A";
+    const col=h("div","col "+TEAMS[k].c+(avg(k)>avg(o)&&done>0?" win":""));
+    col.append(h("div",null,TEAMS[k].n),h("div","n",String(st[k].s)),h("div","mut","points au total"),
+      h("div","mut",`${st[k].n} joueur(s) · moyenne ${avg(k).toFixed(1)} / ${QS.length}`));
+    cols.append(col);
+  });
+  app.append(cols);
+  let msg;
+  if(!total)msg="En attente des premiers joueurs…";
+  else if(avg("A")===avg("B"))msg=`Égalité à ce stade (${done} / ${total} ont terminé)`;
+  else msg=`${avg("A")>avg("B")?TEAMS.A.n:TEAMS.B.n} en tête (classement à la moyenne par joueur) · ${done} / ${total} ont terminé`;
+  const c=h("div","card");c.style.textAlign="center";c.textContent=msg;app.append(c);
+}
+draw([]);
+onValue(ref(db,"players"),snap=>{const v=snap.val()||{};draw(Object.values(v))});
+</script></body></html>

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz EAI / ESB</title><link rel="stylesheet" href="style.css"></head>
+<body><main id="app"></main>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getDatabase, ref, set} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import {firebaseConfig} from "./firebase-config.js";
+import {QS, TEAMS} from "./questions.js";
+
+const db = getDatabase(initializeApp(firebaseConfig));
+const app = document.getElementById("app");
+let pid; try{pid=localStorage.getItem("quizpid")}catch(e){}
+if(!pid){pid="p"+Math.random().toString(36).slice(2,10);try{localStorage.setItem("quizpid",pid)}catch(e){}}
+let team=null,pname="",i=0,score=0,locked=false;
+
+const h=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const clear=()=>{app.textContent=""};
+const save=n=>set(ref(db,"players/"+pid),{team,name:pname,score,answered:n,t:Date.now()}).catch(()=>{});
+
+function home(){
+  clear();
+  app.append(h("h1",null,"Quiz EAI / ESB"),h("div","mut",QS.length+" questions · choisissez votre équipe"));
+  const c=h("div","card"), inp=h("input");
+  inp.placeholder="Votre prénom (facultatif)";inp.maxLength=20;c.append(inp);
+  const tb={};
+  const go=h("button","go","Commencer");go.disabled=true;go.style.opacity=.4;
+  for(const k in TEAMS){
+    const b=h("button","team "+TEAMS[k].c,TEAMS[k].n);
+    b.onclick=()=>{team=k;for(const x in tb)tb[x].classList.toggle("sel",x===k);go.disabled=false;go.style.opacity=1};
+    tb[k]=b;c.append(b);
+  }
+  go.onclick=()=>{pname=inp.value.trim();i=0;score=0;save(0);question()};
+  c.append(go);app.append(c);
+}
+function question(){
+  clear();locked=false;const Q=QS[i];
+  const bar=h("div","bar"),f=h("i");f.style.width=(i/QS.length*100)+"%";bar.append(f);
+  app.append(bar,h("div","mut",`Question ${i+1} / ${QS.length} · ${TEAMS[team].n}`));
+  const c=h("div","card");c.append(h("h1",null,Q.q));
+  const btns=[],fb=h("div","fb");
+  Q.o.forEach((t,k)=>{
+    const b=h("button",null,t);btns.push(b);
+    b.onclick=()=>{
+      if(locked)return;locked=true;btns.forEach(x=>x.disabled=true);
+      btns[Q.a].classList.add("ok");
+      if(k===Q.a){score++;fb.textContent="Bonne réponse ! "+Q.e}
+      else{b.classList.add("ko");fb.textContent="Raté. "+Q.e}
+      save(i+1);
+      const nx=h("button","go",i+1<QS.length?"Suivant":"Voir mon score");
+      nx.onclick=()=>{i++;i<QS.length?question():end()};
+      c.append(fb,nx);
+    };
+    c.append(b);
+  });
+  app.append(c);
+}
+function end(){
+  clear();app.append(h("h1",null,"Terminé !"));
+  const c=h("div","card");
+  c.append(h("div","big "+TEAMS[team].c,`${score} / ${QS.length}`),h("p","mut","Merci "+pname+" ! Regardez l’écran pour le résultat de la compétition."));
+  app.append(c);
+}
+home();
+</script></body></html>

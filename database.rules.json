@@ -1,0 +1,11 @@
+{
+  "rules": {
+    "players": {
+      ".read": true,
+      "$pid": {
+        ".write": true,
+        ".validate": "newData.hasChildren(['team','score','answered']) && (newData.child('team').val() == 'A' || newData.child('team').val() == 'B') && newData.child('score').isNumber() && newData.child('score').val() >= 0 && newData.child('score').val() <= 6"
+      }
+    }
+  }
+}
